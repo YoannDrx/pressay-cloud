@@ -21,7 +21,7 @@ export const downloadEventSchema = z
     referralCode: label.optional(),
   })
   .refine((event) => (event.platform === 'macos') === (event.assetType === 'dmg'), {
-    message: 'The asset does not match the platform',
+    error: 'The asset does not match the platform',
   });
 
 export type DownloadEvent = z.infer<typeof downloadEventSchema>;
