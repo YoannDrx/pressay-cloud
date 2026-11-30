@@ -42,8 +42,10 @@ describe.skipIf(!process.env.OPERATIONS_TEST_DATABASE_URL)(
       const files = (await readdir(new URL('../migrations', import.meta.url)))
         .filter((file) => file.endsWith('.sql'))
         .sort();
-      expect(files.slice(-2)).toEqual([REMOVE_IOS, DROP_WAITLIST]);
-      for (const file of files.slice(0, -2)) await runMigration(file);
+      // Replay the schema as it stood right before the two clean-up migrations.
+      const cleanup = files.indexOf(REMOVE_IOS);
+      expect(files.slice(cleanup, cleanup + 2)).toEqual([REMOVE_IOS, DROP_WAITLIST]);
+      for (const file of files.slice(0, cleanup)) await runMigration(file);
       const account = await pool.query<{ id: string }>(
         'INSERT INTO pressay_account(auth_user_id) VALUES($1) RETURNING id',
         [`subject-${randomUUID()}`],

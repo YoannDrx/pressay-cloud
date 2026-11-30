@@ -194,6 +194,23 @@ describe.skipIf(!process.env.OPERATIONS_TEST_DATABASE_URL)(
       expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
       expect((await pool.query('SELECT * FROM access_grant')).rowCount).toBe(1);
     });
+    it('counts a grant that starts a moment later when judging a second code', async () => {
+      // What a concurrent claim sees: the other claim's grant was stamped with
+      // a transaction start time slightly after its own.
+      await pool.query<Record<string, unknown>>(
+        "INSERT INTO access_grant(account_id,source,starts_at,ends_at) VALUES($1,'invitation',now()+interval '2 seconds',now()+interval '30 days 2 seconds')",
+        [a],
+      );
+      await campaign('late');
+      await expect(claim(a, 'late')).rejects.toThrow('access_not_improved');
+      expect(
+        (
+          await pool.query<Record<string, unknown>>(
+            'SELECT redemptions FROM access_campaign',
+          )
+        ).rows[0]?.redemptions,
+      ).toBe(0);
+    });
     it('rejects expired, revoked and email-restricted codes without consumption', async () => {
       const id = await campaign('limited', 30, 'allowed@example.test');
       await expect(claim(a, 'limited')).rejects.toThrow('access_unavailable');
