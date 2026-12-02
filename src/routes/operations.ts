@@ -1,3 +1,4 @@
+import { transactionalEmailConfigured } from '../services/transactional-email.js';
 import { Hono, type Context, type Next } from 'hono';
 import { z } from 'zod';
 import type { AppEnvironment } from '../types.js';
@@ -329,6 +330,7 @@ operationsRoutes.get('/admin/users/:id/export', async (c) => {
 });
 operationsRoutes.get('/admin/campaigns', async (c) =>
   c.json({
+    emailDeliveryAvailable: transactionalEmailConfigured(),
     campaigns: await getSql().query(
       `SELECT c.id,c.kind,c.delivery,c.code_hint,c.duration_days,c.discount_percent,c.discount_amount,
         c.max_redemptions,c.redemptions,c.status,c.expires_at,c.stripe_promotion_id,

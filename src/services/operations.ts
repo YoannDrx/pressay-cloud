@@ -1,4 +1,7 @@
-import { invitationSecret } from './transactional-email.js';
+import {
+  invitationSecret,
+  transactionalEmailConfigured,
+} from './transactional-email.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { getSql } from '../db/client.js';
 import { getEnvironment, requireEnvironmentValue } from '../env.js';
@@ -145,7 +148,7 @@ export async function createCampaign(
         'Choisis une adresse de recette autorisée.',
       );
     }
-    if (!env.RESEND_API_KEY || !env.PRESSAY_EMAIL_FROM || !env.PRESSAY_EMAIL_WEB_ORIGIN)
+    if (!transactionalEmailConfigured(env))
       throw new ApiError(
         503,
         'email_unavailable',

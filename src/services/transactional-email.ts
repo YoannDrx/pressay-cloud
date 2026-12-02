@@ -127,6 +127,12 @@ export function emailContent(
   return { subject, text, html };
 }
 
+export function transactionalEmailConfigured(env = getEnvironment()): boolean {
+  return Boolean(
+    env.RESEND_API_KEY && env.PRESSAY_EMAIL_FROM && env.PRESSAY_EMAIL_WEB_ORIGIN,
+  );
+}
+
 export async function dispatchEmails() {
   const sql = getSql();
   await sql.query(
