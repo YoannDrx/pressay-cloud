@@ -1,0 +1,1 @@
+const db=new URL(process.env.DATABASE_URL_UNPOOLED);if(process.env.VERCEL_PROJECT_ID!=="prj_QKq9S0LqVbPQD6qvFZDiVNldSzLE"||process.env.PRESSAY_DEPLOYMENT_ENV!=="staging"||!process.env.STRIPE_SECRET_KEY?.startsWith("rk_test_")||db.hostname!=="ep-falling-smoke-asuf19ph.c-4.eu-central-1.aws.neon.tech"||db.pathname!=="/pressay_qa_cloud")throw Error("Unexpected staging target")

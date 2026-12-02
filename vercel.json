@@ -1,17 +1,25 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "bunx bun@1.2.19 install --frozen-lockfile",
-  "buildCommand": "bun run build:deploy",
+  "buildCommand": "bun run build:deploy && node scripts/check-qa-target.mjs && bun run billing:configure",
   "framework": "hono",
-  "regions": ["fra1"],
+  "regions": [
+    "fra1"
+  ],
   "functions": {
     "api/index.ts": {
       "maxDuration": 60
     }
   },
   "crons": [
-    { "path": "/v1/internal/jobs/release-emails", "schedule": "15 9 * * *" },
-    { "path": "/v1/internal/jobs/emails", "schedule": "*/5 * * * *" },
+    {
+      "path": "/v1/internal/jobs/release-emails",
+      "schedule": "15 9 * * *"
+    },
+    {
+      "path": "/v1/internal/jobs/emails",
+      "schedule": "*/5 * * * *"
+    },
     {
       "path": "/v1/internal/jobs/account-deletions",
       "schedule": "0 3 * * *"
