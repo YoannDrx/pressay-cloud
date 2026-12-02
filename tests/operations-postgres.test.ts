@@ -85,7 +85,12 @@ describe.skipIf(!process.env.OPERATIONS_TEST_DATABASE_URL)(
           if (typeof init.body !== 'string') throw new Error('Expected email JSON');
           messages.push(
             z
-              .object({ to: z.email(), subject: z.string(), text: z.string() })
+              .object({
+                from: z.literal('Pressay <pressay@example.test>'),
+                to: z.email(),
+                subject: z.string(),
+                text: z.string(),
+              })
               .parse(JSON.parse(init.body)),
           );
           return Promise.resolve(Response.json({ id: randomUUID() }));

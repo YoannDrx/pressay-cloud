@@ -186,7 +186,7 @@ export async function dispatchEmails() {
           'Idempotency-Key': 'pressay/' + String(row.id),
         },
         body: JSON.stringify({
-          from: env.PRESSAY_EMAIL_FROM,
+          from: `Pressay <${env.PRESSAY_EMAIL_FROM}>`,
           to: String(row.recipient),
           ...emailContent(
             row.kind as MailKind,
