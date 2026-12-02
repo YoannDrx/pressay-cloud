@@ -88,10 +88,21 @@ export async function operationsMember(
   if (!verified) return null;
   const id = await accountId(userId);
   let claimed = false;
-  if (
-    twoFactor &&
-    getEnvironment().PRESSAY_OPERATIONS_OWNER_EMAILS.includes(email.toLowerCase())
-  ) {
+  const listedOwner = getEnvironment().PRESSAY_OPERATIONS_OWNER_EMAILS.includes(
+    email.toLowerCase(),
+  );
+  if (listedOwner && !twoFactor) {
+    const owners = await getSql().query(`
+      SELECT 1 FROM operations_member m JOIN pressay_account a ON a.id=m.account_id
+      WHERE m.role='owner' AND a.status='active' LIMIT 1`);
+    if (owners.length === 0)
+      throw new ApiError(
+        403,
+        'two_factor_required',
+        'Set up an Authenticator app to use the administration',
+      );
+  }
+  if (twoFactor && listedOwner) {
     const rows = await getSql().query(
       `INSERT INTO operations_member (account_id, role)
       SELECT $1, 'owner'

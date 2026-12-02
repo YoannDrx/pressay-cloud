@@ -84,12 +84,14 @@ the same counters as JSON (`service`, `environment`, `generatedAt`,
 timeout and no redirect.
 
 Cloud no longer runs its own Better Auth. All end-user identity comes from the
-OAuth 2.1 issuer on `press-say.app`; `BETTER_AUTH_SECRET`, `RESEND_API_KEY`,
+environment's OAuth 2.1 issuer. The obsolete identity settings `BETTER_AUTH_SECRET`,
 `PRESSAY_AUTH_FROM_EMAIL`, `GOOGLE_CLIENT_*` and the Sign in with Apple
 `APPLE_CLIENT_ID`/`APPLE_TEAM_ID`/`APPLE_KEY_ID`/`APPLE_PRIVATE_KEY` variables
 are no longer read and should be removed from both Vercel projects. The retired
 `/v1/desktop-auth/social/*`, `/callback`, `/error` and `/v1/auth/*` routes answer
-410 `desktop_auth_moved_to_web`.
+410 `desktop_auth_moved_to_web`. The current transactional email worker uses
+`RESEND_API_KEY`, `PRESSAY_EMAIL_FROM` and `PRESSAY_EMAIL_WEB_ORIGIN`.
+Staging delivers only to recipients in `PRESSAY_QA_EMAILS`.
 
 Stripe credentials are pinned to the declared Pressay environment. Canonical
 staging accepts only a restricted `rk_test_` key and Stripe test-mode Product

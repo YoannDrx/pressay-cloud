@@ -165,7 +165,7 @@ describe.skipIf(!process.env.OPERATIONS_TEST_DATABASE_URL)(
       );
       expect(withoutTotp).toMatchObject({
         status: 403,
-        data: { error: { code: 'admin_required' } },
+        data: { error: { code: 'two_factor_required' } },
       });
       expect(await run('SELECT * FROM operations_member')).toEqual([]);
 
