@@ -10,6 +10,8 @@
     }
   },
   "crons": [
+    { "path": "/v1/internal/jobs/release-emails", "schedule": "15 9 * * *" },
+    { "path": "/v1/internal/jobs/emails", "schedule": "*/5 * * * *" },
     {
       "path": "/v1/internal/jobs/account-deletions",
       "schedule": "0 3 * * *"

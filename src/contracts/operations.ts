@@ -7,7 +7,7 @@ export const campaignSchema = reasonSchema
   .extend({
     idempotencyKey: z.uuid(),
     kind: z.enum(['access_grant', 'stripe_discount']),
-    delivery: z.enum(['code', 'link']).default('code'),
+    delivery: z.enum(['code', 'link', 'email']).default('code'),
     durationDays: z.coerce.number().int().min(1).max(365).default(30),
     maxRedemptions: z.coerce.number().int().min(1).max(10000).default(1),
     restrictedEmail: z
@@ -18,6 +18,10 @@ export const campaignSchema = reasonSchema
     discountPercent: z.coerce.number().int().min(1).max(100).optional(),
     discountAmount: z.coerce.number().int().min(1).max(100000).optional(),
   })
+  .refine(
+    (v) => v.delivery !== 'email' || Boolean(v.restrictedEmail),
+    'An email invitation requires a recipient',
+  )
   .refine(
     (v) =>
       v.kind !== 'stripe_discount' ||

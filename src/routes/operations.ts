@@ -330,7 +330,13 @@ operationsRoutes.get('/admin/users/:id/export', async (c) => {
 operationsRoutes.get('/admin/campaigns', async (c) =>
   c.json({
     campaigns: await getSql().query(
-      'SELECT id,kind,delivery,code_hint,duration_days,discount_percent,discount_amount,max_redemptions,redemptions,status,expires_at,stripe_promotion_id FROM access_campaign ORDER BY created_at DESC LIMIT 100',
+      `SELECT c.id,c.kind,c.delivery,c.code_hint,c.duration_days,c.discount_percent,c.discount_amount,
+        c.max_redemptions,c.redemptions,c.status,c.expires_at,c.stripe_promotion_id,
+        CASE WHEN c.delivery<>'email' THEN NULL WHEN q.accepted_at IS NOT NULL THEN 'accepted'
+          WHEN q.id IS NULL OR q.created_at<now()-interval '24 hours' THEN 'unconfirmed'
+          WHEN q.attempts>0 THEN 'retrying' ELSE 'queued' END AS email_status
+        FROM access_campaign c LEFT JOIN transactional_email q ON q.campaign_id=c.id
+        ORDER BY c.created_at DESC LIMIT 100`,
       [],
     ),
   }),

@@ -75,6 +75,36 @@ describe('environment', () => {
     ).toBe('production');
   });
 
+  it('restricts test checkout to the staging deployment and configured recipients', () => {
+    const stage = {
+      DATABASE_URL: 'postgresql://example.test/pressay',
+      PRESSAY_DEPLOYMENT_ENV: 'staging',
+      VERCEL: '1',
+      VERCEL_PROJECT_ID: 'prj_QKq9S0LqVbPQD6qvFZDiVNldSzLE',
+      STRIPE_TEST_CHECKOUT_ENABLED: 'true',
+      STRIPE_SECRET_KEY: 'rk_test_placeholder',
+      STRIPE_EXPECTED_ACCOUNT_ID: 'acct_example',
+      STRIPE_WEBHOOK_SECRET: 'whsec_example',
+      STRIPE_PRODUCT_PRO: 'prod_example',
+      STRIPE_PRICE_PRO_MONTHLY: 'price_month',
+      STRIPE_PRICE_PRO_ANNUAL: 'price_year',
+      STRIPE_CHECKOUT_SUCCESS_URL: 'https://staging.press-say.app/account',
+      STRIPE_CHECKOUT_CANCEL_URL: 'https://staging.press-say.app/checkout/cancel',
+      STRIPE_PORTAL_RETURN_URL: 'https://staging.press-say.app/account/billing',
+      PRESSAY_QA_EMAILS: 'QA@example.com',
+    };
+    expect(getEnvironment(stage).PRESSAY_QA_EMAILS).toEqual(['qa@example.com']);
+    for (const change of [
+      { VERCEL: undefined },
+      { PRESSAY_QA_EMAILS: '' },
+      { PRESSAY_DEPLOYMENT_ENV: 'production' },
+      { STRIPE_PORTAL_RETURN_URL: 'https://press-say.app/account' },
+      { STRIPE_SECRET_KEY: 'rk_live_example' },
+    ]) {
+      expect(() => getEnvironment({ ...stage, ...change })).toThrow();
+    }
+  });
+
   it('pins production to a restricted Stripe live key', () => {
     expect(() =>
       getEnvironment({

@@ -168,3 +168,21 @@ An incident or release gate is closed only when the register contains:
 - redacted automated and native test results;
 - the rollback target and proof that it was exercised;
 - remaining limitations and the explicit operator decision.
+
+## Invitation and lifecycle email
+
+Apply migration 0035 before deploying the email worker. Set `RESEND_API_KEY` and
+`PRESSAY_EMAIL_FROM` to credentials and a verified sender for the environment.
+Set `PRESSAY_EMAIL_WEB_ORIGIN` to its matching web origin. The web and API must
+share the same identity environment for an invitation to be redeemable.
+
+The authenticated email cron runs every five minutes. Its response counts
+attempts and provider acceptances. Check delivery or bounces in the sender
+dashboard using a dedicated test recipient. A pending message is eligible for
+up to 24 hours. An expired or revoked invitation is skipped. Use a new invitation
+for a fresh test if the earlier one expired. The queue retains records for 30 days.
+
+The daily release job reads the latest stable public release. Recipients opt
+in or unsubscribe in Account → Security. A release must have been published
+after subscription. The invitation, tier changes and referral receipts follow
+their corresponding account events independently of this preference.
