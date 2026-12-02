@@ -1,17 +1,25 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "bunx bun@1.2.19 install --frozen-lockfile",
-  "buildCommand": "bun run build:deploy",
+  "buildCommand": "bun run build:deploy && node -e 'const db=new URL(process.env.DATABASE_URL_UNPOOLED);if(process.env.VERCEL_PROJECT_ID!==\"prj_QKq9S0LqVbPQD6qvFZDiVNldSzLE\"||process.env.PRESSAY_DEPLOYMENT_ENV!==\"staging\"||!process.env.STRIPE_SECRET_KEY?.startsWith(\"rk_test_\")||db.hostname!==\"ep-falling-smoke-asuf19ph.c-4.eu-central-1.aws.neon.tech\"||db.pathname!==\"/pressay_qa_cloud\")throw Error(\"Unexpected staging target\")' && bun run billing:configure",
   "framework": "hono",
-  "regions": ["fra1"],
+  "regions": [
+    "fra1"
+  ],
   "functions": {
     "api/index.ts": {
       "maxDuration": 60
     }
   },
   "crons": [
-    { "path": "/v1/internal/jobs/release-emails", "schedule": "15 9 * * *" },
-    { "path": "/v1/internal/jobs/emails", "schedule": "*/5 * * * *" },
+    {
+      "path": "/v1/internal/jobs/release-emails",
+      "schedule": "15 9 * * *"
+    },
+    {
+      "path": "/v1/internal/jobs/emails",
+      "schedule": "*/5 * * * *"
+    },
     {
       "path": "/v1/internal/jobs/account-deletions",
       "schedule": "0 3 * * *"
