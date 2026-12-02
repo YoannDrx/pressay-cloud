@@ -263,7 +263,20 @@ export async function createCheckout(
   immediatePerformanceConsent: true,
 ): Promise<string> {
   const environment = getEnvironment();
-  if (!environment.STRIPE_COMMERCIAL_LAUNCH_ENABLED) {
+  if (
+    environment.STRIPE_TEST_CHECKOUT_ENABLED &&
+    !environment.PRESSAY_QA_EMAILS.includes(email.trim().toLowerCase())
+  ) {
+    throw new ApiError(
+      403,
+      'test_account_required',
+      'This account is not enabled for test checkout',
+    );
+  }
+  if (
+    !environment.STRIPE_COMMERCIAL_LAUNCH_ENABLED &&
+    !environment.STRIPE_TEST_CHECKOUT_ENABLED
+  ) {
     throw new ApiError(
       503,
       'commercial_launch_not_enabled',

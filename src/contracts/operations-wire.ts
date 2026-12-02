@@ -3,7 +3,7 @@ export interface CampaignInput {
   idempotencyKey: string;
   reason: string;
   kind: 'access_grant' | 'stripe_discount';
-  delivery: 'code' | 'link';
+  delivery: 'code' | 'link' | 'email';
   durationDays: number;
   maxRedemptions: number;
   restrictedEmail?: string | undefined;

@@ -1,3 +1,5 @@
+import { queueLatestRelease } from '../services/release-email.js';
+import { dispatchEmails } from '../services/transactional-email.js';
 import { runReferralRewards } from '../services/referrals.js';
 import { timingSafeEqual } from 'node:crypto';
 
@@ -42,6 +44,22 @@ internalRoutes.get('/internal/jobs/account-deletions', async (context) => {
     purged_restricted_emails: purged.restrictedEmails,
   });
   return context.json({ ...deletions, rateLimitBucketsDeleted, purged });
+});
+
+internalRoutes.get('/internal/jobs/release-emails', async (context) => {
+  requireInternalSecret(context.req.header('authorization'));
+  return context.json({ queued: await queueLatestRelease() });
+});
+
+internalRoutes.get('/internal/jobs/emails', async (context) => {
+  requireInternalSecret(context.req.header('authorization'));
+  const result = await dispatchEmails();
+  writeLog(
+    result.attempted > result.accepted ? 'warn' : 'info',
+    'email_dispatch.completed',
+    result,
+  );
+  return context.json(result);
 });
 
 internalRoutes.get('/internal/jobs/referral-rewards', async (context) => {

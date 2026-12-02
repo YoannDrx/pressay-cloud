@@ -1,4 +1,8 @@
-import { createHash, createHmac, randomUUID } from 'node:crypto';
+import {
+  invitationSecret,
+  transactionalEmailConfigured,
+} from './transactional-email.js';
+import { createHash, randomUUID } from 'node:crypto';
 import { getSql } from '../db/client.js';
 import { getEnvironment, requireEnvironmentValue } from '../env.js';
 import { ApiError } from '../lib/errors.js';
@@ -87,10 +91,21 @@ export async function operationsMember(
   if (!verified) return null;
   const id = await accountId(userId);
   let claimed = false;
-  if (
-    twoFactor &&
-    getEnvironment().PRESSAY_OPERATIONS_OWNER_EMAILS.includes(email.toLowerCase())
-  ) {
+  const listedOwner = getEnvironment().PRESSAY_OPERATIONS_OWNER_EMAILS.includes(
+    email.toLowerCase(),
+  );
+  if (listedOwner && !twoFactor) {
+    const owners = await getSql().query(`
+      SELECT 1 FROM operations_member m JOIN pressay_account a ON a.id=m.account_id
+      WHERE m.role='owner' AND a.status='active' LIMIT 1`);
+    if (owners.length === 0)
+      throw new ApiError(
+        403,
+        'two_factor_required',
+        'Set up an Authenticator app to use the administration',
+      );
+  }
+  if (twoFactor && listedOwner) {
     const rows = await getSql().query(
       `INSERT INTO operations_member (account_id, role)
       SELECT $1, 'owner'
@@ -121,17 +136,26 @@ export async function createCampaign(
   requestId: string,
 ) {
   const id = randomUUID();
-  const secret = createHmac(
-    'sha256',
-    requireEnvironmentValue(
-      getEnvironment().PRESSAY_CAMPAIGN_SECRET,
-      'PRESSAY_CAMPAIGN_SECRET',
-    ),
-  )
-    .update(input.idempotencyKey)
-    .digest('hex')
-    .slice(0, 32)
-    .toUpperCase();
+  if (input.delivery === 'email') {
+    const env = getEnvironment();
+    if (
+      env.PRESSAY_DEPLOYMENT_ENV === 'staging' &&
+      !env.PRESSAY_QA_EMAILS.includes(input.restrictedEmail?.trim().toLowerCase() ?? '')
+    ) {
+      throw new ApiError(
+        422,
+        'test_recipient_required',
+        'Choisis une adresse de recette autorisée.',
+      );
+    }
+    if (!transactionalEmailConfigured(env))
+      throw new ApiError(
+        503,
+        'email_unavailable',
+        'L’envoi par email est indisponible. Choisis « Copier le lien ».',
+      );
+  }
+  const secret = invitationSecret(input.idempotencyKey);
   const expiresAt =
     input.expiresAt ?? new Date(Date.now() + 30 * 86400000).toISOString();
   if (new Date(expiresAt).getTime() <= Date.now())
@@ -146,7 +170,7 @@ export async function createCampaign(
   );
   const rows = await getSql().query(
     `INSERT INTO access_campaign(id,request_key,kind,delivery,secret_hash,code_hint,duration_days,restricted_email,discount_percent,discount_amount,max_redemptions,expires_at,status,created_by)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'provisioning',$13)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,CASE WHEN $4='email' THEN 'active' ELSE 'provisioning' END,$13)
     ON CONFLICT(request_key) DO NOTHING RETURNING id`,
     [
       id,
@@ -164,6 +188,23 @@ export async function createCampaign(
       actor,
     ],
   );
+  if (!rows.length && input.delivery === 'email') {
+    // A lost HTTP response may be retried after the queue entry committed.
+    const [existing] = await getSql().query(
+      `SELECT id FROM access_campaign WHERE request_key=$1 AND created_by=$2 AND delivery='email'
+       AND restricted_email=$3 AND duration_days=$4 AND max_redemptions=$5 AND status='active'
+       AND ($6::timestamptz IS NULL OR expires_at=$6)`,
+      [
+        input.idempotencyKey,
+        actor,
+        input.restrictedEmail,
+        input.durationDays,
+        input.maxRedemptions,
+        input.expiresAt ?? null,
+      ],
+    );
+    if (existing) return { id: String(existing.id), delivery: 'email' };
+  }
   if (!rows.length)
     throw new ApiError(
       409,
@@ -207,14 +248,15 @@ export async function createCampaign(
         "UPDATE access_campaign SET stripe_coupon_id=$2,stripe_promotion_id=$3,status='active' WHERE id=$1",
         [id, coupon.id, promotion.id],
       );
-    } else
+    } else if (input.delivery !== 'email')
       await getSql().query("UPDATE access_campaign SET status='active' WHERE id=$1", [
         id,
       ]);
     await audit(actor, 'campaign.created', id, input.reason, requestId);
     return {
       id,
-      secret,
+      secret: input.delivery === 'email' ? undefined : secret,
+      delivery: input.delivery,
       link:
         input.delivery === 'link'
           ? `https://press-say.app/access/${secret}`

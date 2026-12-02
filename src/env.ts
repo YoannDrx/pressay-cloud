@@ -1,5 +1,16 @@
 import { z } from 'zod';
 
+const emailList = z
+  .string()
+  .default('')
+  .transform((value) =>
+    value
+      .split(',')
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean),
+  )
+  .pipe(z.array(z.email()));
+
 const environmentSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -46,6 +57,9 @@ const environmentSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
+    RESEND_API_KEY: z.string().min(1).optional(),
+    PRESSAY_EMAIL_FROM: z.email().optional(),
+    PRESSAY_EMAIL_WEB_ORIGIN: z.url().startsWith('https://').optional(),
     PRESSAY_CAMPAIGN_SECRET: z.string().min(32).optional(),
     CRON_SECRET: z.string().min(32).optional(),
     // Optional: the daily operations digest is also posted here as JSON.
@@ -79,16 +93,12 @@ const environmentSchema = z
       .default('pressay-entitlement-development'),
     APPLE_APP_BUNDLE_IDENTIFIER: z.string().min(1).optional(),
     // Verified emails allowed to claim the operations owner seat (comma-separated).
-    PRESSAY_OPERATIONS_OWNER_EMAILS: z
-      .string()
-      .default('')
-      .transform((value) =>
-        value
-          .split(',')
-          .map((item) => item.trim().toLowerCase())
-          .filter(Boolean),
-      )
-      .pipe(z.array(z.email())),
+    PRESSAY_OPERATIONS_OWNER_EMAILS: emailList,
+    PRESSAY_QA_EMAILS: emailList,
+    STRIPE_TEST_CHECKOUT_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     // Retention of operational records (see docs/ARCHITECTURE.md).
     PRESSAY_RETENTION_IDEMPOTENCY_DAYS: z.coerce
       .number()
@@ -314,7 +324,29 @@ const environmentSchema = z
           message: 'commercial Stripe launch is allowed only in production',
         });
       }
-
+    }
+    if (
+      environment.STRIPE_TEST_CHECKOUT_ENABLED &&
+      (environment.PRESSAY_DEPLOYMENT_ENV !== 'staging' ||
+        environment.VERCEL !== '1' ||
+        !environment.PRESSAY_QA_EMAILS.length ||
+        [
+          environment.STRIPE_CHECKOUT_SUCCESS_URL,
+          environment.STRIPE_CHECKOUT_CANCEL_URL,
+          environment.STRIPE_PORTAL_RETURN_URL,
+        ].some((url) => new URL(url).origin !== 'https://staging.press-say.app'))
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['STRIPE_TEST_CHECKOUT_ENABLED'],
+        message:
+          'Test checkout requires the staging deployment, staging return URLs and an email allowlist',
+      });
+    }
+    if (
+      environment.STRIPE_COMMERCIAL_LAUNCH_ENABLED ||
+      environment.STRIPE_TEST_CHECKOUT_ENABLED
+    ) {
       for (const [name, value] of [
         ['STRIPE_SECRET_KEY', environment.STRIPE_SECRET_KEY],
         ['STRIPE_EXPECTED_ACCOUNT_ID', environment.STRIPE_EXPECTED_ACCOUNT_ID],
@@ -327,7 +359,7 @@ const environmentSchema = z
           context.addIssue({
             code: 'custom',
             path: [name],
-            message: `${name} is required when commercial Stripe launch is enabled`,
+            message: `${name} is required when Stripe checkout is enabled`,
           });
         }
       }

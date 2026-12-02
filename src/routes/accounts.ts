@@ -1,3 +1,4 @@
+import { releaseEmailSubscribed, setReleaseEmails } from '../services/release-email.js';
 import { zValidator } from '@hono/zod-validator';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -77,6 +78,24 @@ accountRoutes.post('/accounts/web-bootstrap', async (context) => {
   if (context.get('authEmailVerified'))
     await recordAccountContact(context.get('authUserId'), context.get('authEmail'));
   return context.json(bootstrapWebAccountResponseSchema.parse(result));
+});
+
+accountRoutes.get('/accounts/release-emails', async (c) =>
+  c.json({ subscribed: await releaseEmailSubscribed(c.get('authUserId')) }),
+);
+accountRoutes.post(
+  '/accounts/release-emails',
+  zValidator('json', z.object({ locale: z.enum(['fr', 'en']) })),
+  async (c) => {
+    if (!c.get('authEmailVerified'))
+      throw new ApiError(403, 'verified_email_required', 'Verify your email first');
+    await setReleaseEmails(c.get('authUserId'), c.req.valid('json').locale);
+    return c.json({ subscribed: true });
+  },
+);
+accountRoutes.delete('/accounts/release-emails', async (c) => {
+  await setReleaseEmails(c.get('authUserId'), null);
+  return c.json({ subscribed: false });
 });
 
 accountRoutes.get('/me', async (context) => {
